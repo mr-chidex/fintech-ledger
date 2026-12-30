@@ -32,7 +32,7 @@ export const authService = {
         passwordHash,
         accounts: {
           create: {
-            currency: "USD",
+            currency: "NGN",
             balanceMinor: 0n,
           },
         },

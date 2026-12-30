@@ -24,14 +24,52 @@ enum LedgerDirection {
   CREDIT
 }
 
+enum KycIdType {
+  BVN
+  NIN
+}
+
+enum KycStatus {
+  PENDING
+  VERIFIED
+  FAILED
+}
+
+enum VirtualAccountStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum ExternalTransactionType {
+  DEPOSIT
+  WITHDRAWAL
+}
+
+enum ExternalTransactionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+enum WebhookEventStatus {
+  RECEIVED
+  PROCESSED
+  IGNORED
+  FAILED
+}
+
 model User {
-  id           String    @id @default(uuid()) @db.Uuid
-  email        String    @unique
-  passwordHash String    @map("password_hash")
-  name         String
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @updatedAt @map("updated_at")
-  accounts     Account[]
+  id                     String                  @id @default(uuid()) @db.Uuid
+  email                  String                  @unique
+  passwordHash           String                  @map("password_hash")
+  name                   String
+  createdAt              DateTime                @default(now()) @map("created_at")
+  updatedAt              DateTime                @updatedAt @map("updated_at")
+  accounts               Account[]
+  kycProfile             KycProfile?
+  virtualAccount         VirtualAccount?
+  withdrawalBankAccounts WithdrawalBankAccount[]
+  externalTransactions   ExternalTransaction[]
 
   @@map("users")
 }
@@ -46,10 +84,13 @@ model Account {
   createdAt    DateTime      @default(now()) @map("created_at")
   updatedAt    DateTime      @updatedAt @map("updated_at")
 
-  outgoingTransfers Transfer[]    @relation("FromAccount")
-  incomingTransfers Transfer[]    @relation("ToAccount")
-  ledgerEntries     LedgerEntry[]
+  outgoingTransfers    Transfer[]            @relation("FromAccount")
+  incomingTransfers    Transfer[]            @relation("ToAccount")
+  ledgerEntries        LedgerEntry[]
+  virtualAccount       VirtualAccount?
+  externalTransactions ExternalTransaction[]
 
+  @@unique([userId, currency])
   @@index([userId])
   @@map("accounts")
 }
@@ -76,18 +117,22 @@ model Transfer {
 }
 
 model LedgerEntry {
-  id           String          @id @default(uuid()) @db.Uuid
-  transferId   String          @map("transfer_id") @db.Uuid
-  accountId    String          @map("account_id") @db.Uuid
-  direction    LedgerDirection
-  amountMinor  BigInt          @map("amount_minor")
-  balanceAfter BigInt          @map("balance_after")
-  createdAt    DateTime        @default(now()) @map("created_at")
+  id                    String          @id @default(uuid()) @db.Uuid
+  transferId            String?         @map("transfer_id") @db.Uuid
+  externalTransactionId String?         @map("external_transaction_id") @db.Uuid
+  accountId             String          @map("account_id") @db.Uuid
+  direction             LedgerDirection
+  amountMinor           BigInt          @map("amount_minor")
+  balanceAfter          BigInt          @map("balance_after")
+  createdAt             DateTime        @default(now()) @map("created_at")
 
-  transfer Transfer @relation(fields: [transferId], references: [id])
-  account  Account  @relation(fields: [accountId], references: [id])
+  transfer            Transfer?            @relation(fields: [transferId], references: [id], onDelete: Restrict)
+  externalTransaction ExternalTransaction? @relation(fields: [externalTransactionId], references: [id], onDelete: Restrict)
+  account             Account              @relation(fields: [accountId], references: [id])
 
   @@index([accountId, createdAt])
+  @@index([transferId])
+  @@index([externalTransactionId])
   @@map("ledger_entries")
 }
 
@@ -101,4 +146,100 @@ model IdempotencyKey {
 
   @@index([userId])
   @@map("idempotency_keys")
+}
+
+model KycProfile {
+  id              String    @id @default(uuid()) @db.Uuid
+  userId          String    @unique @map("user_id") @db.Uuid
+  user            User      @relation(fields: [userId], references: [id])
+  idType          KycIdType @map("id_type")
+  identifierHash  String    @map("identifier_hash")
+  identifierLast4 String    @map("identifier_last4") @db.Char(4)
+  status          KycStatus @default(PENDING)
+  providerRef     String?   @map("provider_ref")
+  failureReason   String?   @map("failure_reason")
+  verifiedAt      DateTime? @map("verified_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  @@unique([idType, identifierHash])
+  @@map("kyc_profiles")
+}
+
+model VirtualAccount {
+  id            String                @id @default(uuid()) @db.Uuid
+  userId        String                @unique @map("user_id") @db.Uuid
+  accountId     String                @unique @map("account_id") @db.Uuid
+  user          User                  @relation(fields: [userId], references: [id])
+  account       Account               @relation(fields: [accountId], references: [id])
+  accountNumber String                @unique @map("account_number")
+  bankName      String                @map("bank_name")
+  bankCode      String?               @map("bank_code")
+  providerRef   String                @unique @map("provider_ref")
+  currency      String                @default("NGN") @db.Char(3)
+  status        VirtualAccountStatus  @default(ACTIVE)
+  createdAt     DateTime              @default(now()) @map("created_at")
+  updatedAt     DateTime              @updatedAt @map("updated_at")
+  deposits      ExternalTransaction[]
+
+  @@map("virtual_accounts")
+}
+
+model WithdrawalBankAccount {
+  id            String                @id @default(uuid()) @db.Uuid
+  userId        String                @map("user_id") @db.Uuid
+  user          User                  @relation(fields: [userId], references: [id])
+  bankCode      String                @map("bank_code")
+  bankName      String?               @map("bank_name")
+  accountNumber String                @map("account_number")
+  accountName   String                @map("account_name")
+  createdAt     DateTime              @default(now()) @map("created_at")
+  updatedAt     DateTime              @updatedAt @map("updated_at")
+  withdrawals   ExternalTransaction[]
+
+  @@unique([userId, bankCode, accountNumber])
+  @@index([userId])
+  @@map("withdrawal_bank_accounts")
+}
+
+model ExternalTransaction {
+  id                      String                    @id @default(uuid()) @db.Uuid
+  userId                  String                    @map("user_id") @db.Uuid
+  accountId               String                    @map("account_id") @db.Uuid
+  user                    User                      @relation(fields: [userId], references: [id])
+  account                 Account                   @relation(fields: [accountId], references: [id])
+  type                    ExternalTransactionType
+  amountMinor             BigInt                    @map("amount_minor")
+  currency                String                    @db.Char(3)
+  status                  ExternalTransactionStatus @default(PENDING)
+  providerReference       String?                   @unique @map("provider_reference")
+  idempotencyKey          String?                   @unique @map("idempotency_key")
+  virtualAccountId        String?                   @map("virtual_account_id") @db.Uuid
+  virtualAccount          VirtualAccount?           @relation(fields: [virtualAccountId], references: [id], onDelete: Restrict)
+  withdrawalBankAccountId String?                   @map("withdrawal_bank_account_id") @db.Uuid
+  withdrawalBankAccount   WithdrawalBankAccount?    @relation(fields: [withdrawalBankAccountId], references: [id], onDelete: Restrict)
+  failureReason           String?                   @map("failure_reason")
+  createdAt               DateTime                  @default(now()) @map("created_at")
+  completedAt             DateTime?                 @map("completed_at")
+  ledgerEntries           LedgerEntry[]
+
+  @@index([userId, createdAt])
+  @@index([accountId])
+  @@map("external_transactions")
+}
+
+model WebhookEvent {
+  id              String             @id @default(uuid()) @db.Uuid
+  provider        String             @default("flutterwave")
+  providerEventId String             @map("provider_event_id")
+  eventType       String             @map("event_type")
+  payload         Json
+  status          WebhookEventStatus @default(RECEIVED)
+  errorMessage    String?            @map("error_message")
+  processedAt     DateTime?          @map("processed_at")
+  createdAt       DateTime           @default(now()) @map("created_at")
+
+  @@unique([provider, providerEventId])
+  @@index([status, createdAt])
+  @@map("webhook_events")
 }

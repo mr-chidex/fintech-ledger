@@ -24,7 +24,7 @@ prisma/
 
 Request flow: `route -> validator -> controller -> service -> Prisma/PostgreSQL`.
 
-Money is stored as integer minor units (`BigInt` cents). Transfers run in a database transaction, lock both accounts in ID order, write double-entry ledger rows, and persist `X-Idempotency` results so retries cannot debit twice.
+Money is stored as integer minor units (`BigInt` kobo for NGN). Transfers run in a database transaction, lock both accounts in ID order, write double-entry ledger rows, and persist `X-Idempotency` results so retries cannot debit twice.
 
 ## Setup
 
@@ -41,12 +41,12 @@ Postgres is published on `localhost:5433`.
 
 Seeded users:
 
-- `alice@example.com` / `Password123!` with `100.00` USD
-- `bob@example.com` / `Password123!` with `25.00` USD
+- `alice@example.com` / `Password123!` with `100.00` NGN
+- `bob@example.com` / `Password123!` with `25.00` NGN
 
 ## Example transfer
 
-Use these requests in Postman, Insomnia, or any HTTP client. Start the API, then send `10.50` USD from Alice to Bob.
+Use these requests in Postman, Insomnia, or any HTTP client. Start the API, then send `10.50` NGN from Alice to Bob.
 
 ### 1. Log in as Alice
 
@@ -129,7 +129,7 @@ Successful response: `201 Created`
     "toAccountId": "TO_ACCOUNT_ID",
     "amount": "10.50",
     "amountMinor": "1050",
-    "currency": "USD",
+    "currency": "NGN",
     "status": "COMPLETED",
     "createdAt": "2026-12-30T15:00:00.000Z",
     "completedAt": "2026-12-30T15:00:00.000Z"

@@ -11,7 +11,7 @@ async function upsertUser(email: string, name: string, password: string, balance
   });
 
   const existing = await prisma.account.findFirst({
-    where: { userId: user.id, currency: "USD" },
+    where: { userId: user.id, currency: "NGN" },
   });
 
   if (existing) {
@@ -25,7 +25,7 @@ async function upsertUser(email: string, name: string, password: string, balance
   await prisma.account.create({
     data: {
       userId: user.id,
-      currency: "USD",
+      currency: "NGN",
       balanceMinor,
     },
   });

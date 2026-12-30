@@ -7,6 +7,11 @@ const app = createApp();
 
 async function resetDatabase() {
   await prisma.ledgerEntry.deleteMany();
+  await prisma.externalTransaction.deleteMany();
+  await prisma.virtualAccount.deleteMany();
+  await prisma.withdrawalBankAccount.deleteMany();
+  await prisma.kycProfile.deleteMany();
+  await prisma.webhookEvent.deleteMany();
   await prisma.transfer.deleteMany();
   await prisma.idempotencyKey.deleteMany();
   await prisma.account.deleteMany();
@@ -47,6 +52,39 @@ describe("POST /transfers", () => {
 
   afterAll(async () => {
     await prisma.$disconnect();
+  });
+
+  it("treats emails as unique regardless of case and opens an NGN account", async () => {
+    const first = await request(app).post("/auth/register").send({
+      name: "Test User",
+      email: "TeST@Email.com",
+      password: "Password123!",
+    });
+
+    expect(first.status).toBe(201);
+    expect(first.body.user.email).toBe("test@email.com");
+
+    const duplicate = await request(app).post("/auth/register").send({
+      name: "Test User",
+      email: "test@email.com",
+      password: "Password123!",
+    });
+
+    expect(duplicate.status).toBe(409);
+    expect(duplicate.body.error.code).toBe("EMAIL_IN_USE");
+
+    const login = await request(app).post("/auth/login").send({
+      email: "TEST@EMAIL.COM",
+      password: "Password123!",
+    });
+
+    expect(login.status).toBe(200);
+
+    const accounts = await request(app)
+      .get("/accounts")
+      .set("Authorization", `Bearer ${login.body.token}`);
+
+    expect(accounts.body.accounts[0].currency).toBe("NGN");
   });
 
   it("rejects an invalid amount", async () => {

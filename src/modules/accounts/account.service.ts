@@ -1,3 +1,4 @@
+import { Prisma } from "../../generated/prisma/client";
 import { AppError } from "../../errors/app-error";
 import { prisma } from "../../lib/prisma";
 import { serializeAccount } from "./account.serializer";
@@ -22,14 +23,21 @@ export const accountService = {
   },
 
   async createForUser(userId: string, currency: string) {
-    const account = await prisma.account.create({
-      data: {
-        userId,
-        currency,
-        balanceMinor: 0n,
-      },
-    });
-    return serializeAccount(account);
+    try {
+      const account = await prisma.account.create({
+        data: {
+          userId,
+          currency,
+          balanceMinor: 0n,
+        },
+      });
+      return serializeAccount(account);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw new AppError(409, "ACCOUNT_EXISTS", `A ${currency} account already exists`);
+      }
+      throw error;
+    }
   },
 
   async listLedger(userId: string, accountId: string) {
@@ -43,6 +51,7 @@ export const accountService = {
     return entries.map((entry) => ({
       id: entry.id,
       transferId: entry.transferId,
+      externalTransactionId: entry.externalTransactionId,
       direction: entry.direction,
       amountMinor: entry.amountMinor.toString(),
       balanceAfterMinor: entry.balanceAfter.toString(),

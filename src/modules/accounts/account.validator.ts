@@ -6,5 +6,5 @@ export const createAccountSchema = z.object({
     .trim()
     .length(3)
     .transform((value) => value.toUpperCase())
-    .default("USD"),
+    .default("NGN"),
 });
