@@ -46,49 +46,79 @@ Seeded users:
 
 ## Example transfer
 
-These commands need `jq` and `uuidgen`. Start the API first, then send `10.50` USD from Alice to Bob.
+Use these requests in Postman, Insomnia, or any HTTP client. Start the API, then send `10.50` USD from Alice to Bob.
 
-**1. Log in as Alice and copy her account id**
+### 1. Log in as Alice
 
-```bash
-ALICE_TOKEN=$(curl -s http://localhost:3000/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"email":"alice@example.com","password":"Password123!"}' | jq -r .token)
+`POST http://localhost:3000/auth/login`
 
-FROM_ACCOUNT_ID=$(curl -s http://localhost:3000/accounts \
-  -H "Authorization: Bearer $ALICE_TOKEN" | jq -r '.accounts[0].id')
+Headers:
+
+```http
+Content-Type: application/json
 ```
 
-**2. Log in as Bob and copy his account id**
+Body:
 
-```bash
-BOB_TOKEN=$(curl -s http://localhost:3000/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"email":"bob@example.com","password":"Password123!"}' | jq -r .token)
-
-TO_ACCOUNT_ID=$(curl -s http://localhost:3000/accounts \
-  -H "Authorization: Bearer $BOB_TOKEN" | jq -r '.accounts[0].id')
+```json
+{
+  "email": "alice@example.com",
+  "password": "Password123!"
+}
 ```
 
-**3. Create the transfer**
+Copy `token` from the response. That is Alice's Bearer token.
 
-`POST /transfers` requires a Bearer token and a unique `X-Idempotency` header. `amount` must be a decimal string.
+### 2. Get Alice's account id
 
-```bash
-IDEMPOTENCY_KEY=$(uuidgen)
+`GET http://localhost:3000/accounts`
 
-curl -s http://localhost:3000/transfers \
-  -H "Authorization: Bearer $ALICE_TOKEN" \
-  -H "Content-Type: application/json" \
-  -H "X-Idempotency: $IDEMPOTENCY_KEY" \
-  -d "{
-    \"fromAccountId\": \"$FROM_ACCOUNT_ID\",
-    \"toAccountId\": \"$TO_ACCOUNT_ID\",
-    \"amount\": \"10.50\"
-  }"
+Headers:
+
+```http
+Authorization: Bearer ALICE_TOKEN
 ```
 
-A successful response looks like this:
+Copy `accounts[0].id`. That is `fromAccountId`.
+
+### 3. Log in as Bob and get his account id
+
+Repeat steps 1 and 2 with:
+
+```json
+{
+  "email": "bob@example.com",
+  "password": "Password123!"
+}
+```
+
+Copy Bob's `accounts[0].id`. That is `toAccountId`.
+
+### 4. Create the transfer
+
+`POST http://localhost:3000/transfers`
+
+Headers:
+
+```http
+Authorization: Bearer ALICE_TOKEN
+Content-Type: application/json
+X-Idempotency: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+```
+
+Body:
+
+```json
+{
+  "fromAccountId": "FROM_ACCOUNT_ID",
+  "toAccountId": "TO_ACCOUNT_ID",
+  "amount": "10.50"
+}
+```
+
+`amount` must be a decimal string. `X-Idempotency` must be a unique value for each new transfer. In Postman you can paste any unique string, or use `{{$guid}}`.
+
+Successful response: `201 Created`
 
 ```json
 {
@@ -107,7 +137,7 @@ A successful response looks like this:
 }
 ```
 
-Retrying the same request with the same `X-Idempotency` value returns that original result and does not debit Alice again. `POST /transfer` is an alias of `POST /transfers`.
+Send the same transfer again with the same `X-Idempotency` value. The API returns the original result and does not debit Alice a second time. `POST /transfer` is an alias of `POST /transfers`.
 
 ## Tests
 
