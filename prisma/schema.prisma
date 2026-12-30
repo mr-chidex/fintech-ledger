@@ -1,0 +1,104 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AccountStatus {
+  ACTIVE
+  FROZEN
+  CLOSED
+}
+
+enum TransferStatus {
+  COMPLETED
+  FAILED
+}
+
+enum LedgerDirection {
+  DEBIT
+  CREDIT
+}
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  name         String
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  accounts     Account[]
+
+  @@map("users")
+}
+
+model Account {
+  id           String        @id @default(uuid()) @db.Uuid
+  userId       String        @map("user_id") @db.Uuid
+  user         User          @relation(fields: [userId], references: [id])
+  currency     String        @db.Char(3)
+  balanceMinor BigInt        @default(0) @map("balance_minor")
+  status       AccountStatus @default(ACTIVE)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  outgoingTransfers Transfer[]    @relation("FromAccount")
+  incomingTransfers Transfer[]    @relation("ToAccount")
+  ledgerEntries     LedgerEntry[]
+
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Transfer {
+  id             String         @id @default(uuid()) @db.Uuid
+  fromAccountId  String         @map("from_account_id") @db.Uuid
+  toAccountId    String         @map("to_account_id") @db.Uuid
+  amountMinor    BigInt         @map("amount_minor")
+  currency       String         @db.Char(3)
+  status         TransferStatus
+  idempotencyKey String         @unique @map("idempotency_key")
+  failureReason  String?        @map("failure_reason")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  completedAt    DateTime?      @map("completed_at")
+
+  fromAccount   Account       @relation("FromAccount", fields: [fromAccountId], references: [id])
+  toAccount     Account       @relation("ToAccount", fields: [toAccountId], references: [id])
+  ledgerEntries LedgerEntry[]
+
+  @@index([fromAccountId])
+  @@index([toAccountId])
+  @@map("transfers")
+}
+
+model LedgerEntry {
+  id           String          @id @default(uuid()) @db.Uuid
+  transferId   String          @map("transfer_id") @db.Uuid
+  accountId    String          @map("account_id") @db.Uuid
+  direction    LedgerDirection
+  amountMinor  BigInt          @map("amount_minor")
+  balanceAfter BigInt          @map("balance_after")
+  createdAt    DateTime        @default(now()) @map("created_at")
+
+  transfer Transfer @relation(fields: [transferId], references: [id])
+  account  Account  @relation(fields: [accountId], references: [id])
+
+  @@index([accountId, createdAt])
+  @@map("ledger_entries")
+}
+
+model IdempotencyKey {
+  key            String   @id
+  userId         String   @map("user_id") @db.Uuid
+  requestHash    String   @map("request_hash")
+  responseStatus Int      @map("response_status")
+  responseBody   Json     @map("response_body")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("idempotency_keys")
+}
