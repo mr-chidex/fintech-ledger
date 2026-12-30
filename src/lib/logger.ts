@@ -10,5 +10,10 @@ export const logger = pino({
     "passwordHash",
     "flutterwave.secretKey",
     "flutterwave.webhookHash",
+    "req.body.identifier",
+    "req.body.bvn",
+    "req.body.nin",
+    "bvn",
+    "nin",
   ],
 });

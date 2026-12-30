@@ -2,6 +2,7 @@ import { Router } from "express";
 import { accountRouter } from "../modules/accounts/account.routes";
 import { authRouter } from "../modules/auth/auth.routes";
 import { healthRouter } from "../modules/health/health.routes";
+import { kycRouter } from "../modules/kyc/kyc.routes";
 import { transferController } from "../modules/transfers/transfer.controller";
 import { transferRouter } from "../modules/transfers/transfer.routes";
 import { requireAuth } from "../middleware/auth";
@@ -13,6 +14,7 @@ export const apiRouter = Router();
 apiRouter.use("/health", healthRouter);
 apiRouter.use("/auth", authRouter);
 apiRouter.use("/accounts", accountRouter);
+apiRouter.use("/kyc", kycRouter);
 apiRouter.use("/transfers", transferRouter);
 
 // Original demo path, kept for compatibility.
