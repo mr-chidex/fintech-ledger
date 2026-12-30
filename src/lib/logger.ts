@@ -3,5 +3,12 @@ import { env } from "../config/env";
 
 export const logger = pino({
   level: env.logLevel,
-  redact: ["req.headers.authorization", "password", "passwordHash"],
+  redact: [
+    "req.headers.authorization",
+    "req.headers.verif-hash",
+    "password",
+    "passwordHash",
+    "flutterwave.secretKey",
+    "flutterwave.webhookHash",
+  ],
 });
