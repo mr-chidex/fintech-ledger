@@ -46,25 +46,68 @@ Seeded users:
 
 ## Example transfer
 
+These commands need `jq` and `uuidgen`. Start the API first, then send `10.50` USD from Alice to Bob.
+
+**1. Log in as Alice and copy her account id**
+
 ```bash
-TOKEN=$(curl -s http://localhost:3000/auth/login \
-  -H 'Content-Type: application/json' \
+ALICE_TOKEN=$(curl -s http://localhost:3000/auth/login \
+  -H "Content-Type: application/json" \
   -d '{"email":"alice@example.com","password":"Password123!"}' | jq -r .token)
 
-FROM=$(curl -s http://localhost:3000/accounts -H "Authorization: Bearer $TOKEN" | jq -r '.accounts[0].id')
-BOB=$(curl -s http://localhost:3000/auth/login \
-  -H 'Content-Type: application/json' \
-  -d '{"email":"bob@example.com","password":"Password123!"}' | jq -r .token)
-TO=$(curl -s http://localhost:3000/accounts -H "Authorization: Bearer $BOB" | jq -r '.accounts[0].id')
-
-curl -s http://localhost:3000/transfers \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -H "X-Idempotency: $(uuidgen)" \
-  -d "{\"fromAccountId\":\"$FROM\",\"toAccountId\":\"$TO\",\"amount\":\"10.50\"}"
+FROM_ACCOUNT_ID=$(curl -s http://localhost:3000/accounts \
+  -H "Authorization: Bearer $ALICE_TOKEN" | jq -r '.accounts[0].id')
 ```
 
-`POST /transfer` is also available as an alias of `POST /transfers`.
+**2. Log in as Bob and copy his account id**
+
+```bash
+BOB_TOKEN=$(curl -s http://localhost:3000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"bob@example.com","password":"Password123!"}' | jq -r .token)
+
+TO_ACCOUNT_ID=$(curl -s http://localhost:3000/accounts \
+  -H "Authorization: Bearer $BOB_TOKEN" | jq -r '.accounts[0].id')
+```
+
+**3. Create the transfer**
+
+`POST /transfers` requires a Bearer token and a unique `X-Idempotency` header. `amount` must be a decimal string.
+
+```bash
+IDEMPOTENCY_KEY=$(uuidgen)
+
+curl -s http://localhost:3000/transfers \
+  -H "Authorization: Bearer $ALICE_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "X-Idempotency: $IDEMPOTENCY_KEY" \
+  -d "{
+    \"fromAccountId\": \"$FROM_ACCOUNT_ID\",
+    \"toAccountId\": \"$TO_ACCOUNT_ID\",
+    \"amount\": \"10.50\"
+  }"
+```
+
+A successful response looks like this:
+
+```json
+{
+  "message": "Transfer successful",
+  "transfer": {
+    "id": "3f0c2d1a-8b7e-4c91-9a12-6d5e4f3a2b10",
+    "fromAccountId": "FROM_ACCOUNT_ID",
+    "toAccountId": "TO_ACCOUNT_ID",
+    "amount": "10.50",
+    "amountMinor": "1050",
+    "currency": "USD",
+    "status": "COMPLETED",
+    "createdAt": "2026-12-30T15:00:00.000Z",
+    "completedAt": "2026-12-30T15:00:00.000Z"
+  }
+}
+```
+
+Retrying the same request with the same `X-Idempotency` value returns that original result and does not debit Alice again. `POST /transfer` is an alias of `POST /transfers`.
 
 ## Tests
 
