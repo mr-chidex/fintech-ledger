@@ -179,7 +179,7 @@ export const kycService = {
         }),
       });
 
-      if (!created.data.account_number || !created.data.order_ref) {
+      if (!created.data.account_number || !created.data.order_ref || !created.data.flw_ref) {
         throw new AppError(502, "FLUTTERWAVE_ERROR", "Flutterwave did not return a virtual account");
       }
 
@@ -192,6 +192,7 @@ export const kycService = {
             bankName: created.data.bank_name,
             bankCode: VIRTUAL_ACCOUNT_BANK_CODE,
             providerRef: created.data.order_ref,
+            flwRef: created.data.flw_ref,
             currency: "NGN",
             status: "ACTIVE",
           },
@@ -202,6 +203,7 @@ export const kycService = {
             bankName: created.data.bank_name,
             bankCode: VIRTUAL_ACCOUNT_BANK_CODE,
             providerRef: created.data.order_ref,
+            flwRef: created.data.flw_ref,
             currency: "NGN",
             status: "ACTIVE",
           },

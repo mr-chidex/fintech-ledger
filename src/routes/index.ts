@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { accountRouter } from "../modules/accounts/account.routes";
 import { authRouter } from "../modules/auth/auth.routes";
+import { depositRouter } from "../modules/deposits/deposit.routes";
 import { healthRouter } from "../modules/health/health.routes";
 import { kycRouter } from "../modules/kyc/kyc.routes";
 import { transferController } from "../modules/transfers/transfer.controller";
@@ -15,6 +16,7 @@ apiRouter.use("/health", healthRouter);
 apiRouter.use("/auth", authRouter);
 apiRouter.use("/accounts", accountRouter);
 apiRouter.use("/kyc", kycRouter);
+apiRouter.use("/deposits", depositRouter);
 apiRouter.use("/transfers", transferRouter);
 
 // Original demo path, kept for compatibility.

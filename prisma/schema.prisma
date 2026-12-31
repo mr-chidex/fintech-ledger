@@ -176,6 +176,7 @@ model VirtualAccount {
   bankName      String                @map("bank_name")
   bankCode      String?               @map("bank_code")
   providerRef   String                @unique @map("provider_ref")
+  flwRef        String                @unique @map("flw_ref")
   currency      String                @default("NGN") @db.Char(3)
   status        VirtualAccountStatus  @default(ACTIVE)
   createdAt     DateTime              @default(now()) @map("created_at")
