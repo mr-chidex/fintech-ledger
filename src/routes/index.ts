@@ -8,6 +8,7 @@ import { kycRouter } from "../modules/kyc/kyc.routes";
 import { transferController } from "../modules/transfers/transfer.controller";
 import { transferRouter } from "../modules/transfers/transfer.routes";
 import { withdrawalAccountRouter } from "../modules/withdrawal-accounts/withdrawal-account.routes";
+import { withdrawalRouter } from "../modules/withdrawals/withdrawal.routes";
 import { requireAuth } from "../middleware/auth";
 import { validateBody } from "../middleware/validate";
 import { createTransferSchema } from "../modules/transfers/transfer.validator";
@@ -21,6 +22,7 @@ apiRouter.use("/banks", bankRouter);
 apiRouter.use("/kyc", kycRouter);
 apiRouter.use("/deposits", depositRouter);
 apiRouter.use("/withdrawal-accounts", withdrawalAccountRouter);
+apiRouter.use("/withdrawals", withdrawalRouter);
 apiRouter.use("/transfers", transferRouter);
 
 // Original demo path, kept for compatibility.
