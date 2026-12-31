@@ -171,11 +171,16 @@ export async function creditVerifiedDeposit(transaction: VerifiedTransaction) {
   }
 }
 
-async function verifyFlutterwaveTransaction(transactionId: number) {
+export async function verifyFlutterwaveTransaction(transactionId: number) {
   const verified = await flutterwaveRequest<VerifiedTransaction>(
     `/transactions/${transactionId}/verify`
   );
   return verified.data;
+}
+
+export async function creditFromProviderTransactionId(transactionId: number) {
+  const transaction = await verifyFlutterwaveTransaction(transactionId);
+  return creditVerifiedDeposit(transaction);
 }
 
 export const depositService = {

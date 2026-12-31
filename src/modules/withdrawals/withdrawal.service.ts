@@ -107,6 +107,34 @@ async function markCompleted(withdrawalId: string) {
   });
 }
 
+async function findWithdrawalForProvider(transferId: number, reference?: string) {
+  const byProviderId = await prisma.externalTransaction.findFirst({
+    where: { type: "WITHDRAWAL", providerReference: String(transferId) },
+  });
+  if (byProviderId) {
+    return byProviderId;
+  }
+
+  const withdrawalId = withdrawalIdFromReference(reference);
+  if (!withdrawalId) {
+    return null;
+  }
+
+  return prisma.externalTransaction.findFirst({
+    where: { id: withdrawalId, type: "WITHDRAWAL" },
+  });
+}
+
+function withdrawalIdFromReference(reference?: string): string | null {
+  if (!reference) {
+    return null;
+  }
+  const match = /^wd_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:_PMCKDU_\d+)?$/i.exec(
+    reference
+  );
+  return match?.[1] ?? null;
+}
+
 async function applyProviderStatus(withdrawalId: string, transfer: FlutterwaveTransfer) {
   const status = transfer.status.toUpperCase();
   if (status === "SUCCESSFUL") {
@@ -274,6 +302,30 @@ export const withdrawalService = {
 
     const transfer = await flutterwaveRequest<FlutterwaveTransfer>(
       `/transfers/${withdrawal.providerReference}`
+    );
+    const updated = await applyProviderStatus(withdrawal.id, transfer.data);
+    return serializeWithdrawal(updated);
+  },
+
+  async finalizeFromProvider(transferId: number, reference?: string) {
+    const withdrawal = await findWithdrawalForProvider(transferId, reference);
+    if (!withdrawal) {
+      return null;
+    }
+
+    if (!withdrawal.providerReference) {
+      await prisma.externalTransaction.update({
+        where: { id: withdrawal.id },
+        data: { providerReference: String(transferId) },
+      });
+    }
+
+    if (withdrawal.status !== "PENDING") {
+      return serializeWithdrawal(withdrawal);
+    }
+
+    const transfer = await flutterwaveRequest<FlutterwaveTransfer>(
+      `/transfers/${transferId}`
     );
     const updated = await applyProviderStatus(withdrawal.id, transfer.data);
     return serializeWithdrawal(updated);
