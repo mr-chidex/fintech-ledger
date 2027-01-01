@@ -1,6 +1,7 @@
 import { Prisma } from "../../generated/prisma/client";
 import { env } from "../../config/env";
 import { AppError } from "../../errors/app-error";
+import { assertAccountCanMoveMoney } from "../../lib/account-status";
 import { flutterwaveRequest } from "../../lib/flutterwave";
 import { withLock } from "../../lib/lock";
 import { formatMinor, parseAmountToMinor, serializeMinor } from "../../lib/money";
@@ -61,9 +62,10 @@ async function requireVirtualAccount(userId: string) {
   if (!virtualAccount || virtualAccount.status !== "ACTIVE") {
     throw new AppError(409, "VIRTUAL_ACCOUNT_REQUIRED", "Complete KYC to get a funding account number");
   }
-  if (virtualAccount.account.status !== "ACTIVE" || virtualAccount.account.currency !== "NGN") {
+  if (virtualAccount.account.currency !== "NGN") {
     throw new AppError(409, "ACCOUNT_NOT_ACTIVE", "NGN ledger account must be active");
   }
+  assertAccountCanMoveMoney(virtualAccount.account, "NGN ledger account must be active");
 
   return virtualAccount;
 }
@@ -130,6 +132,7 @@ async function creditVerifiedDepositUnlocked(transaction: VerifiedTransaction) {
       const account = await tx.account.findUniqueOrThrow({
         where: { id: matchedAccount.accountId },
       });
+      assertAccountCanMoveMoney(account, "NGN ledger account must be active");
       const balanceAfter = account.balanceMinor + amountMinor;
 
       await tx.account.update({

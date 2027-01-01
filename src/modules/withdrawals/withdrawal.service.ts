@@ -1,6 +1,7 @@
 import { Prisma } from "../../generated/prisma/client";
 import { env } from "../../config/env";
 import { AppError } from "../../errors/app-error";
+import { assertAccountCanMoveMoney } from "../../lib/account-status";
 import { flutterwaveRequest } from "../../lib/flutterwave";
 import { withLock } from "../../lib/lock";
 import { formatMinor, parseAmountToMinor, serializeMinor } from "../../lib/money";
@@ -197,9 +198,10 @@ async function createWithdrawalUnlocked(input: {
     const account = await prisma.account.findUnique({
       where: { userId_currency: { userId: input.userId, currency: "NGN" } },
     });
-    if (!account || account.status !== "ACTIVE") {
+    if (!account) {
       throw new AppError(409, "ACCOUNT_NOT_ACTIVE", "NGN ledger account must be active");
     }
+    assertAccountCanMoveMoney(account, "NGN ledger account must be active");
 
     let withdrawal;
     try {
@@ -212,6 +214,7 @@ async function createWithdrawalUnlocked(input: {
         `;
 
         const locked = await tx.account.findUniqueOrThrow({ where: { id: account.id } });
+        assertAccountCanMoveMoney(locked, "NGN ledger account must be active");
         if (locked.balanceMinor < amountMinor) {
           throw new AppError(400, "INSUFFICIENT_BALANCE", "Insufficient balance");
         }
