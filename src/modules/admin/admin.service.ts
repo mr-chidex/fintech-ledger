@@ -416,4 +416,447 @@ export const adminReadService = {
       pagination: paginationMeta(query, total),
     };
   },
+
+  async listTransfers(query: AdminListQuery) {
+    const createdAt = dateRange(query);
+    const where: Prisma.TransferWhereInput = {
+      ...(query.status
+        ? { status: query.status as Prisma.EnumTransferStatusFilter["equals"] }
+        : {}),
+      ...(createdAt ? { createdAt } : {}),
+      ...(query.search
+        ? {
+            OR: [
+              ...(UUID_PATTERN.test(query.search)
+                ? [
+                    { id: query.search },
+                    { fromAccountId: query.search },
+                    { toAccountId: query.search },
+                  ]
+                : []),
+              { fromAccount: { user: { email: { contains: query.search, mode: "insensitive" } } } },
+              { toAccount: { user: { email: { contains: query.search, mode: "insensitive" } } } },
+            ],
+          }
+        : {}),
+    };
+
+    const [total, transfers] = await Promise.all([
+      prisma.transfer.count({ where }),
+      prisma.transfer.findMany({
+        where,
+        include: {
+          fromAccount: { include: { user: true } },
+          toAccount: { include: { user: true } },
+        },
+        orderBy: { createdAt: "desc" },
+        ...skipTake(query),
+      }),
+    ]);
+
+    return {
+      transfers: transfers.map(serializeAdminTransfer),
+      pagination: paginationMeta(query, total),
+    };
+  },
+
+  async getTransfer(transferId: string) {
+    const transfer = await prisma.transfer.findUnique({
+      where: { id: transferId },
+      include: {
+        fromAccount: { include: { user: true } },
+        toAccount: { include: { user: true } },
+      },
+    });
+    if (!transfer) {
+      throw new AppError(404, "TRANSFER_NOT_FOUND", "Transfer not found");
+    }
+    return serializeAdminTransfer(transfer);
+  },
+
+  async listExternalTransactions(
+    type: "DEPOSIT" | "WITHDRAWAL",
+    query: AdminListQuery
+  ) {
+    const createdAt = dateRange(query);
+    const where: Prisma.ExternalTransactionWhereInput = {
+      type,
+      ...(query.status
+        ? { status: query.status as Prisma.EnumExternalTransactionStatusFilter["equals"] }
+        : {}),
+      ...(createdAt ? { createdAt } : {}),
+      ...(query.search
+        ? {
+            OR: [
+              ...(UUID_PATTERN.test(query.search) ? [{ id: query.search }, { userId: query.search }] : []),
+              { providerReference: { contains: query.search, mode: "insensitive" } },
+              { user: { email: { contains: query.search, mode: "insensitive" } } },
+            ],
+          }
+        : {}),
+    };
+
+    const [total, items] = await Promise.all([
+      prisma.externalTransaction.count({ where }),
+      prisma.externalTransaction.findMany({
+        where,
+        include: { user: true },
+        orderBy: { createdAt: "desc" },
+        ...skipTake(query),
+      }),
+    ]);
+
+    return {
+      items: items.map((item) => serializeAdminExternal(item)),
+      pagination: paginationMeta(query, total),
+    };
+  },
+
+  async getExternalTransaction(type: "DEPOSIT" | "WITHDRAWAL", id: string) {
+    const item = await prisma.externalTransaction.findFirst({
+      where: { id, type },
+      include: { user: true, withdrawalBankAccount: true },
+    });
+    if (!item) {
+      throw new AppError(
+        404,
+        type === "DEPOSIT" ? "DEPOSIT_NOT_FOUND" : "WITHDRAWAL_NOT_FOUND",
+        type === "DEPOSIT" ? "Deposit not found" : "Withdrawal not found"
+      );
+    }
+    return serializeAdminExternal(item);
+  },
+
+  async listKyc(query: AdminListQuery) {
+    const createdAt = dateRange(query);
+    const where: Prisma.KycProfileWhereInput = {
+      ...(query.status ? { status: query.status as Prisma.EnumKycStatusFilter["equals"] } : {}),
+      ...(query.type === "BVN" || query.type === "NIN" ? { idType: query.type } : {}),
+      ...(createdAt ? { createdAt } : {}),
+      ...(query.search
+        ? {
+            OR: [
+              ...(UUID_PATTERN.test(query.search) ? [{ id: query.search }, { userId: query.search }] : []),
+              { identifierLast4: query.search },
+              { user: { email: { contains: query.search, mode: "insensitive" } } },
+            ],
+          }
+        : {}),
+    };
+
+    const [total, profiles] = await Promise.all([
+      prisma.kycProfile.count({ where }),
+      prisma.kycProfile.findMany({
+        where,
+        include: { user: true },
+        orderBy: { createdAt: "desc" },
+        ...skipTake(query),
+      }),
+    ]);
+
+    return {
+      kyc: profiles.map((profile) => ({
+        ...serializeKyc(profile)!,
+        user: serializeUser(profile.user),
+      })),
+      pagination: paginationMeta(query, total),
+    };
+  },
+
+  async getKyc(kycId: string) {
+    const profile = await prisma.kycProfile.findUnique({
+      where: { id: kycId },
+      include: { user: true },
+    });
+    if (!profile) {
+      throw new AppError(404, "KYC_NOT_FOUND", "KYC profile not found");
+    }
+    return {
+      ...serializeKyc(profile)!,
+      user: serializeUser(profile.user),
+    };
+  },
+
+  async listVirtualAccounts(query: AdminListQuery) {
+    const createdAt = dateRange(query);
+    const where: Prisma.VirtualAccountWhereInput = {
+      ...(query.status
+        ? { status: query.status as Prisma.EnumVirtualAccountStatusFilter["equals"] }
+        : {}),
+      ...(createdAt ? { createdAt } : {}),
+      ...(query.search
+        ? {
+            OR: [
+              ...(UUID_PATTERN.test(query.search) ? [{ id: query.search }, { userId: query.search }] : []),
+              { accountNumber: { contains: query.search } },
+              { user: { email: { contains: query.search, mode: "insensitive" } } },
+            ],
+          }
+        : {}),
+    };
+
+    const [total, accounts] = await Promise.all([
+      prisma.virtualAccount.count({ where }),
+      prisma.virtualAccount.findMany({
+        where,
+        include: { user: true },
+        orderBy: { createdAt: "desc" },
+        ...skipTake(query),
+      }),
+    ]);
+
+    return {
+      virtualAccounts: accounts.map(serializeVirtualAccount),
+      pagination: paginationMeta(query, total),
+    };
+  },
+
+  async getVirtualAccount(id: string) {
+    const account = await prisma.virtualAccount.findUnique({
+      where: { id },
+      include: { user: true },
+    });
+    if (!account) {
+      throw new AppError(404, "VIRTUAL_ACCOUNT_NOT_FOUND", "Virtual account not found");
+    }
+    return serializeVirtualAccount(account);
+  },
+
+  async listWithdrawalAccounts(query: AdminListQuery) {
+    const createdAt = dateRange(query);
+    const where: Prisma.WithdrawalBankAccountWhereInput = {
+      ...(createdAt ? { createdAt } : {}),
+      ...(query.search
+        ? {
+            OR: [
+              ...(UUID_PATTERN.test(query.search) ? [{ id: query.search }, { userId: query.search }] : []),
+              { accountNumber: { contains: query.search } },
+              { accountName: { contains: query.search, mode: "insensitive" } },
+              { user: { email: { contains: query.search, mode: "insensitive" } } },
+            ],
+          }
+        : {}),
+    };
+
+    const [total, accounts] = await Promise.all([
+      prisma.withdrawalBankAccount.count({ where }),
+      prisma.withdrawalBankAccount.findMany({
+        where,
+        include: { user: true },
+        orderBy: { createdAt: "desc" },
+        ...skipTake(query),
+      }),
+    ]);
+
+    return {
+      withdrawalAccounts: accounts.map(serializeWithdrawalAccount),
+      pagination: paginationMeta(query, total),
+    };
+  },
+
+  async getWithdrawalAccount(id: string) {
+    const account = await prisma.withdrawalBankAccount.findUnique({
+      where: { id },
+      include: { user: true },
+    });
+    if (!account) {
+      throw new AppError(404, "WITHDRAWAL_ACCOUNT_NOT_FOUND", "Withdrawal bank account not found");
+    }
+    return serializeWithdrawalAccount(account);
+  },
+
+  async listWebhooks(query: AdminListQuery) {
+    const createdAt = dateRange(query);
+    const where: Prisma.WebhookEventWhereInput = {
+      ...(query.status
+        ? { status: query.status as Prisma.EnumWebhookEventStatusFilter["equals"] }
+        : {}),
+      ...(query.type ? { eventType: query.type } : {}),
+      ...(createdAt ? { createdAt } : {}),
+      ...(query.search
+        ? {
+            OR: [
+              ...(UUID_PATTERN.test(query.search) ? [{ id: query.search }] : []),
+              { providerEventId: { contains: query.search, mode: "insensitive" } },
+              { eventType: { contains: query.search, mode: "insensitive" } },
+            ],
+          }
+        : {}),
+    };
+
+    const [total, events] = await Promise.all([
+      prisma.webhookEvent.count({ where }),
+      prisma.webhookEvent.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        ...skipTake(query),
+      }),
+    ]);
+
+    return {
+      webhooks: events.map((event) => serializeWebhook(event, false)),
+      pagination: paginationMeta(query, total),
+    };
+  },
+
+  async getWebhook(id: string) {
+    const event = await prisma.webhookEvent.findUnique({ where: { id } });
+    if (!event) {
+      throw new AppError(404, "WEBHOOK_NOT_FOUND", "Webhook event not found");
+    }
+    return serializeWebhook(event, true);
+  },
 };
+
+function serializeAdminTransfer(transfer: {
+  id: string;
+  fromAccountId: string;
+  toAccountId: string;
+  amountMinor: bigint;
+  currency: string;
+  status: string;
+  failureReason: string | null;
+  createdAt: Date;
+  completedAt: Date | null;
+  fromAccount: { user: { id: string; email: string; name: string; role: string; createdAt: Date; updatedAt: Date } };
+  toAccount: { user: { id: string; email: string; name: string; role: string; createdAt: Date; updatedAt: Date } };
+}) {
+  return {
+    id: transfer.id,
+    fromAccountId: transfer.fromAccountId,
+    toAccountId: transfer.toAccountId,
+    amount: formatMinor(transfer.amountMinor),
+    amountMinor: serializeMinor(transfer.amountMinor),
+    currency: transfer.currency,
+    status: transfer.status,
+    failureReason: transfer.failureReason,
+    createdAt: transfer.createdAt,
+    completedAt: transfer.completedAt,
+    fromUser: serializeUser(transfer.fromAccount.user),
+    toUser: serializeUser(transfer.toAccount.user),
+  };
+}
+
+function serializeAdminExternal(item: {
+  id: string;
+  userId: string;
+  accountId: string;
+  type: string;
+  amountMinor: bigint;
+  currency: string;
+  status: string;
+  providerReference: string | null;
+  failureReason: string | null;
+  withdrawalBankAccountId: string | null;
+  createdAt: Date;
+  completedAt: Date | null;
+  user: { id: string; email: string; name: string; role: string; createdAt: Date; updatedAt: Date };
+  withdrawalBankAccount?: {
+    id: string;
+    bankCode: string;
+    bankName: string | null;
+    accountNumber: string;
+    accountName: string;
+  } | null;
+}) {
+  return {
+    id: item.id,
+    userId: item.userId,
+    accountId: item.accountId,
+    type: item.type,
+    amount: formatMinor(item.amountMinor),
+    amountMinor: serializeMinor(item.amountMinor),
+    currency: item.currency,
+    status: item.status,
+    providerReference: item.providerReference,
+    failureReason: item.failureReason,
+    withdrawalAccountId: item.withdrawalBankAccountId,
+    createdAt: item.createdAt,
+    completedAt: item.completedAt,
+    user: serializeUser(item.user),
+    withdrawalAccount: item.withdrawalBankAccount
+      ? {
+          id: item.withdrawalBankAccount.id,
+          bankCode: item.withdrawalBankAccount.bankCode,
+          bankName: item.withdrawalBankAccount.bankName,
+          accountNumber: item.withdrawalBankAccount.accountNumber,
+          accountName: item.withdrawalBankAccount.accountName,
+        }
+      : undefined,
+  };
+}
+
+function serializeVirtualAccount(account: {
+  id: string;
+  userId: string;
+  accountId: string;
+  accountNumber: string;
+  bankName: string;
+  bankCode: string | null;
+  currency: string;
+  status: string;
+  createdAt: Date;
+  user: { id: string; email: string; name: string; role: string; createdAt: Date; updatedAt: Date };
+}) {
+  return {
+    id: account.id,
+    userId: account.userId,
+    ledgerAccountId: account.accountId,
+    accountNumber: account.accountNumber,
+    bankName: account.bankName,
+    bankCode: account.bankCode,
+    currency: account.currency,
+    status: account.status,
+    createdAt: account.createdAt,
+    user: serializeUser(account.user),
+  };
+}
+
+function serializeWithdrawalAccount(account: {
+  id: string;
+  userId: string;
+  bankCode: string;
+  bankName: string | null;
+  accountNumber: string;
+  accountName: string;
+  createdAt: Date;
+  user: { id: string; email: string; name: string; role: string; createdAt: Date; updatedAt: Date };
+}) {
+  return {
+    id: account.id,
+    userId: account.userId,
+    bankCode: account.bankCode,
+    bankName: account.bankName,
+    accountNumber: account.accountNumber,
+    accountName: account.accountName,
+    createdAt: account.createdAt,
+    user: serializeUser(account.user),
+  };
+}
+
+function serializeWebhook(
+  event: {
+    id: string;
+    provider: string;
+    providerEventId: string;
+    eventType: string;
+    payload: Prisma.JsonValue;
+    status: string;
+    errorMessage: string | null;
+    processedAt: Date | null;
+    createdAt: Date;
+  },
+  includePayload: boolean
+) {
+  return {
+    id: event.id,
+    provider: event.provider,
+    providerEventId: event.providerEventId,
+    eventType: event.eventType,
+    status: event.status,
+    errorMessage: event.errorMessage,
+    processedAt: event.processedAt,
+    createdAt: event.createdAt,
+    ...(includePayload ? { payload: event.payload } : {}),
+  };
+}

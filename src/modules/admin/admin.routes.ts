@@ -29,3 +29,25 @@ adminRouter.get(
   adminController.listAccountLedger
 );
 adminRouter.get("/accounts/:id", adminController.getAccount);
+adminRouter.get("/transfers", validateQuery(adminListQuerySchema), adminController.listTransfers);
+adminRouter.get("/transfers/:id", adminController.getTransfer);
+adminRouter.get("/deposits", validateQuery(adminListQuerySchema), adminController.listDeposits);
+adminRouter.get("/deposits/:id", adminController.getDeposit);
+adminRouter.get("/withdrawals", validateQuery(adminListQuerySchema), adminController.listWithdrawals);
+adminRouter.get("/withdrawals/:id", adminController.getWithdrawal);
+adminRouter.get("/kyc", validateQuery(adminListQuerySchema), adminController.listKyc);
+adminRouter.get("/kyc/:id", adminController.getKyc);
+adminRouter.get(
+  "/virtual-accounts",
+  validateQuery(adminListQuerySchema),
+  adminController.listVirtualAccounts
+);
+adminRouter.get("/virtual-accounts/:id", adminController.getVirtualAccount);
+adminRouter.get(
+  "/withdrawal-accounts",
+  validateQuery(adminListQuerySchema),
+  adminController.listWithdrawalAccounts
+);
+adminRouter.get("/withdrawal-accounts/:id", adminController.getWithdrawalAccount);
+adminRouter.get("/webhooks", validateQuery(adminListQuerySchema), adminController.listWebhooks);
+adminRouter.get("/webhooks/:id", adminController.getWebhook);

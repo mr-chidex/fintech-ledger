@@ -94,4 +94,135 @@ export const adminController = {
       next(error);
     }
   },
+
+  async listTransfers(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(await adminReadService.listTransfers(listQuery(req)));
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async getTransfer(req: Request, res: Response, next: NextFunction) {
+    try {
+      const transfer = await adminReadService.getTransfer(requireParam(req.params.id, "id"));
+      res.json({ transfer });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async listDeposits(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await adminReadService.listExternalTransactions("DEPOSIT", listQuery(req));
+      res.json({ deposits: result.items, pagination: result.pagination });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async getDeposit(req: Request, res: Response, next: NextFunction) {
+    try {
+      const deposit = await adminReadService.getExternalTransaction(
+        "DEPOSIT",
+        requireParam(req.params.id, "id")
+      );
+      res.json({ deposit });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async listWithdrawals(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await adminReadService.listExternalTransactions("WITHDRAWAL", listQuery(req));
+      res.json({ withdrawals: result.items, pagination: result.pagination });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async getWithdrawal(req: Request, res: Response, next: NextFunction) {
+    try {
+      const withdrawal = await adminReadService.getExternalTransaction(
+        "WITHDRAWAL",
+        requireParam(req.params.id, "id")
+      );
+      res.json({ withdrawal });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async listKyc(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(await adminReadService.listKyc(listQuery(req)));
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async getKyc(req: Request, res: Response, next: NextFunction) {
+    try {
+      const kyc = await adminReadService.getKyc(requireParam(req.params.id, "id"));
+      res.json({ kyc });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async listVirtualAccounts(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(await adminReadService.listVirtualAccounts(listQuery(req)));
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async getVirtualAccount(req: Request, res: Response, next: NextFunction) {
+    try {
+      const virtualAccount = await adminReadService.getVirtualAccount(
+        requireParam(req.params.id, "id")
+      );
+      res.json({ virtualAccount });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async listWithdrawalAccounts(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(await adminReadService.listWithdrawalAccounts(listQuery(req)));
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async getWithdrawalAccount(req: Request, res: Response, next: NextFunction) {
+    try {
+      const withdrawalAccount = await adminReadService.getWithdrawalAccount(
+        requireParam(req.params.id, "id")
+      );
+      res.json({ withdrawalAccount });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async listWebhooks(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(await adminReadService.listWebhooks(listQuery(req)));
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async getWebhook(req: Request, res: Response, next: NextFunction) {
+    try {
+      const webhook = await adminReadService.getWebhook(requireParam(req.params.id, "id"));
+      res.json({ webhook });
+    } catch (error) {
+      next(error);
+    }
+  },
 };
