@@ -11,7 +11,7 @@ type Credentials = {
 };
 
 function signToken(user: { id: string; email: string }): string {
-  return jwt.sign({ email: user.email }, env.jwtSecret, {
+  return jwt.sign({ email: user.email, role: "USER" }, env.jwtSecret, {
     subject: user.id,
     expiresIn: env.jwtExpiresIn as jwt.SignOptions["expiresIn"],
   });

@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { accountRouter } from "../modules/accounts/account.routes";
+import { adminRouter } from "../modules/admin/admin.routes";
 import { authRouter } from "../modules/auth/auth.routes";
 import { bankRouter } from "../modules/banks/bank.routes";
 import { depositRouter } from "../modules/deposits/deposit.routes";
@@ -18,6 +19,7 @@ export const apiRouter = Router();
 
 apiRouter.use("/health", healthRouter);
 apiRouter.use("/auth", authRouter);
+apiRouter.use("/admin", adminRouter);
 apiRouter.use("/accounts", accountRouter);
 apiRouter.use("/banks", bankRouter);
 apiRouter.use("/kyc", kycRouter);
