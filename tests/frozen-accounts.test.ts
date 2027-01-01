@@ -161,4 +161,33 @@ describe("frozen accounts", () => {
     expect(unchanged.balanceMinor).toBe(20000n);
     expect(await prisma.externalTransaction.count()).toBe(0);
   });
+
+  it("allows money movement again after the account is active", async () => {
+    const alice = await register("alice-unfrozen@example.com", "Alice");
+    const bob = await register("bob-unfrozen@example.com", "Bob");
+    const fromAccount = await prisma.account.findFirstOrThrow({
+      where: { userId: alice.user.id, currency: "NGN" },
+    });
+    const toAccount = await prisma.account.findFirstOrThrow({
+      where: { userId: bob.user.id, currency: "NGN" },
+    });
+    await prisma.account.update({
+      where: { id: fromAccount.id },
+      data: { balanceMinor: 10000n, status: "ACTIVE" },
+    });
+
+    const transfer = await request(app)
+      .post("/transfers")
+      .set("Authorization", `Bearer ${alice.token}`)
+      .set("X-Idempotency", "unfrozen-sender-001")
+      .send({
+        fromAccountId: fromAccount.id,
+        toAccountId: toAccount.id,
+        amount: "10.00",
+      });
+
+    expect(transfer.status).toBe(201);
+    const updated = await prisma.account.findUniqueOrThrow({ where: { id: fromAccount.id } });
+    expect(updated.balanceMinor).toBe(9000n);
+  });
 });

@@ -91,4 +91,21 @@ describe("admin audit log reads", () => {
       true
     );
   });
+
+  it("rejects a normal user token on audit log reads", async () => {
+    const alice = await request(app).post("/auth/register").send({
+      name: "Alice",
+      email: "alice@example.com",
+      password: "Password123!",
+    });
+    const auth = { Authorization: `Bearer ${alice.body.token}` };
+
+    const allLogs = await request(app).get("/admin/audit-logs").set(auth);
+    const userLogs = await request(app)
+      .get(`/admin/users/${alice.body.user.id}/audit-logs`)
+      .set(auth);
+
+    expect(allLogs.status).toBe(403);
+    expect(userLogs.status).toBe(403);
+  });
 });

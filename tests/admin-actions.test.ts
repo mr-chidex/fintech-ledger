@@ -108,9 +108,62 @@ describe("admin action endpoints", () => {
     expect(frozen.body.account.status).toBe("FROZEN");
     expect(blocked.status).toBe(409);
     expect(blocked.body.error.code).toBe("ACCOUNT_FROZEN");
+    const restored = await request(app)
+      .post("/transfers")
+      .set("Authorization", `Bearer ${alice.body.token}`)
+      .set("X-Idempotency", "unfrozen-admin-001")
+      .send({
+        fromAccountId: account.id,
+        toAccountId: bobAccount.id,
+        amount: "10.00",
+      });
+
     expect(unfrozen.body.account.status).toBe("ACTIVE");
+    expect(restored.status).toBe(201);
     expect(await prisma.auditLog.count({ where: { action: "ACCOUNT_FREEZE" } })).toBe(1);
     expect(await prisma.auditLog.count({ where: { action: "ACCOUNT_UNFREEZE" } })).toBe(1);
+  });
+
+  it("rejects closed-account freeze and retrying a processed webhook", async () => {
+    const { token } = await adminAuth();
+    const alice = await request(app).post("/auth/register").send({
+      name: "Alice",
+      email: "alice@example.com",
+      password: "Password123!",
+    });
+    const account = await prisma.account.findFirstOrThrow({
+      where: { userId: alice.body.user.id, currency: "NGN" },
+    });
+    await prisma.account.update({
+      where: { id: account.id },
+      data: { status: "CLOSED" },
+    });
+    const processedWebhook = await prisma.webhookEvent.create({
+      data: {
+        providerEventId: "charge.completed:9008002:successful",
+        eventType: "charge.completed",
+        payload: {
+          event: "charge.completed",
+          data: { id: 9008002, status: "successful" },
+        },
+        status: "PROCESSED",
+        processedAt: new Date(),
+      },
+    });
+    const auth = { Authorization: `Bearer ${token}` };
+
+    const freezeClosed = await request(app)
+      .post(`/admin/accounts/${account.id}/freeze`)
+      .set(auth)
+      .send({ reason: "closed" });
+    const retryProcessed = await request(app)
+      .post(`/admin/webhooks/${processedWebhook.id}/retry`)
+      .set(auth);
+
+    expect(freezeClosed.status).toBe(409);
+    expect(freezeClosed.body.error.code).toBe("ACCOUNT_NOT_ACTIVE");
+    expect(retryProcessed.status).toBe(409);
+    expect(retryProcessed.body.error.code).toBe("WEBHOOK_NOT_RETRYABLE");
   });
 
   it("refreshes a pending withdrawal and retries a failed webhook", async () => {

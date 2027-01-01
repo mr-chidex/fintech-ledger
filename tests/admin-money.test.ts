@@ -186,4 +186,24 @@ describe("admin money movement reads", () => {
     expect(webhooks.body.webhooks[0].payload).toBeUndefined();
     expect(webhookDetail.body.webhook.payload.event).toBe("charge.completed");
   });
+
+  it("rejects a normal user token on money-movement admin reads", async () => {
+    const alice = await request(app).post("/auth/register").send({
+      name: "Alice",
+      email: "alice@example.com",
+      password: "Password123!",
+    });
+    const auth = { Authorization: `Bearer ${alice.body.token}` };
+    const id = "00000000-0000-4000-8000-000000000001";
+
+    const transfers = await request(app).get("/admin/transfers").set(auth);
+    const deposits = await request(app).get(`/admin/deposits/${id}`).set(auth);
+    const withdrawals = await request(app).get("/admin/withdrawals").set(auth);
+    const webhooks = await request(app).get("/admin/webhooks").set(auth);
+
+    expect(transfers.status).toBe(403);
+    expect(deposits.status).toBe(403);
+    expect(withdrawals.status).toBe(403);
+    expect(webhooks.status).toBe(403);
+  });
 });

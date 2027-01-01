@@ -137,11 +137,20 @@ describe("admin read endpoints", () => {
     const transactions = await request(app)
       .get(`/admin/users/${alice.body.user.id}/transactions`)
       .set("Authorization", `Bearer ${token}`);
+    const userAccounts = await request(app)
+      .get(`/admin/users/${alice.body.user.id}/accounts`)
+      .set("Authorization", `Bearer ${token}`);
     const accounts = await request(app)
       .get("/admin/accounts?search=alice@example.com")
       .set("Authorization", `Bearer ${token}`);
+    const account = await request(app)
+      .get(`/admin/accounts/${aliceAccount.id}`)
+      .set("Authorization", `Bearer ${token}`);
     const ledger = await request(app)
       .get(`/admin/accounts/${aliceAccount.id}/ledger`)
+      .set("Authorization", `Bearer ${token}`);
+    const pagedUsers = await request(app)
+      .get("/admin/users?page=1&limit=1")
       .set("Authorization", `Bearer ${token}`);
 
     expect(overview.status).toBe(200);
@@ -154,8 +163,14 @@ describe("admin read endpoints", () => {
     expect(user.body.user.kyc.identifierHash).toBeUndefined();
     expect(kyc.body.kyc.identifierLast4).toBe("3883");
     expect(transactions.body.transactions[0].id).toBe(transfer.id);
+    expect(userAccounts.body.accounts[0].id).toBe(aliceAccount.id);
     expect(accounts.body.accounts[0].id).toBe(aliceAccount.id);
+    expect(account.body.account.id).toBe(aliceAccount.id);
+    expect(account.body.account.user.email).toBe("alice@example.com");
     expect(ledger.body.entries).toHaveLength(1);
     expect(ledger.body.entries[0].direction).toBe("DEBIT");
+    expect(pagedUsers.body.users).toHaveLength(1);
+    expect(pagedUsers.body.pagination.limit).toBe(1);
+    expect(pagedUsers.body.pagination.total).toBe(3);
   });
 });
