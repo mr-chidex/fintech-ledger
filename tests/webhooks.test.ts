@@ -223,4 +223,92 @@ describe("POST /webhooks/flutterwave", () => {
     expect(updated.status).toBe("COMPLETED");
     expect(account.balanceMinor).toBe(0n);
   });
+
+  it("restores funds once when a transfer.completed webhook reports failure", async () => {
+    const { userId, accountId } = await fundedVirtualAccount();
+    await prisma.account.update({
+      where: { id: accountId },
+      data: { balanceMinor: 0n },
+    });
+    const destination = await prisma.withdrawalBankAccount.create({
+      data: {
+        userId,
+        bankCode: "044",
+        bankName: "Access Bank",
+        accountNumber: "0690000032",
+        accountName: "Pastor Bright",
+      },
+    });
+    const withdrawal = await prisma.externalTransaction.create({
+      data: {
+        userId,
+        accountId,
+        type: "WITHDRAWAL",
+        amountMinor: 10000n,
+        currency: "NGN",
+        status: "PENDING",
+        providerReference: "2270030",
+        withdrawalBankAccountId: destination.id,
+      },
+    });
+    await prisma.ledgerEntry.create({
+      data: {
+        externalTransactionId: withdrawal.id,
+        accountId,
+        direction: "DEBIT",
+        amountMinor: 10000n,
+        balanceAfter: 0n,
+      },
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/transfers/2270030")) {
+          return jsonResponse({
+            status: "success",
+            message: "ok",
+            data: {
+              id: 2270030,
+              status: "FAILED",
+              complete_message: "Payout failed",
+              reference: `wd_${withdrawal.id}_PMCKDU_1`,
+            },
+          });
+        }
+        throw new Error(`Unexpected fetch ${url}`);
+      })
+    );
+
+    const payload = {
+      event: "transfer.completed",
+      data: {
+        id: 2270030,
+        status: "FAILED",
+        reference: `wd_${withdrawal.id}_PMCKDU_1`,
+      },
+    };
+    const first = await request(app)
+      .post("/webhooks/flutterwave")
+      .set("verif-hash", WEBHOOK_HASH)
+      .send(payload);
+    const second = await request(app)
+      .post("/webhooks/flutterwave")
+      .set("verif-hash", WEBHOOK_HASH)
+      .send(payload);
+
+    expect(first.status).toBe(200);
+    expect(first.body.status).toBe("PROCESSED");
+    expect(second.status).toBe(200);
+    expect(second.body.duplicate).toBe(true);
+
+    const updated = await prisma.externalTransaction.findUniqueOrThrow({
+      where: { id: withdrawal.id },
+    });
+    const account = await prisma.account.findUniqueOrThrow({ where: { id: accountId } });
+    expect(updated.status).toBe("FAILED");
+    expect(account.balanceMinor).toBe(10000n);
+    expect(await prisma.ledgerEntry.count()).toBe(2);
+  });
 });
