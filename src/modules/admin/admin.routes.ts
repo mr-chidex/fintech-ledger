@@ -4,7 +4,7 @@ import { validateBody, validateQuery } from "../../middleware/validate";
 import { loginSchema } from "../auth/auth.validator";
 import { adminAuthController } from "./admin-auth.controller";
 import { adminController } from "./admin.controller";
-import { adminListQuerySchema } from "./admin.validator";
+import { adminListQuerySchema, adminReasonSchema } from "./admin.validator";
 
 export const adminRouter = Router();
 
@@ -34,12 +34,23 @@ adminRouter.get(
   adminController.listAccountLedger
 );
 adminRouter.get("/accounts/:id", adminController.getAccount);
+adminRouter.post(
+  "/accounts/:id/freeze",
+  validateBody(adminReasonSchema),
+  adminController.freezeAccount
+);
+adminRouter.post(
+  "/accounts/:id/unfreeze",
+  validateBody(adminReasonSchema),
+  adminController.unfreezeAccount
+);
 adminRouter.get("/transfers", validateQuery(adminListQuerySchema), adminController.listTransfers);
 adminRouter.get("/transfers/:id", adminController.getTransfer);
 adminRouter.get("/deposits", validateQuery(adminListQuerySchema), adminController.listDeposits);
 adminRouter.get("/deposits/:id", adminController.getDeposit);
 adminRouter.get("/withdrawals", validateQuery(adminListQuerySchema), adminController.listWithdrawals);
 adminRouter.get("/withdrawals/:id", adminController.getWithdrawal);
+adminRouter.post("/withdrawals/:id/refresh", adminController.refreshWithdrawal);
 adminRouter.get("/kyc", validateQuery(adminListQuerySchema), adminController.listKyc);
 adminRouter.get("/kyc/:id", adminController.getKyc);
 adminRouter.get(
@@ -56,5 +67,6 @@ adminRouter.get(
 adminRouter.get("/withdrawal-accounts/:id", adminController.getWithdrawalAccount);
 adminRouter.get("/webhooks", validateQuery(adminListQuerySchema), adminController.listWebhooks);
 adminRouter.get("/webhooks/:id", adminController.getWebhook);
+adminRouter.post("/webhooks/:id/retry", adminController.retryWebhook);
 adminRouter.get("/audit-logs", validateQuery(adminListQuerySchema), adminController.listAuditLogs);
 adminRouter.get("/audit-logs/:id", adminController.getAuditLog);

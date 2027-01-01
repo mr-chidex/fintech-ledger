@@ -292,6 +292,28 @@ async function createWithdrawalUnlocked(input: {
     return serializeWithdrawal(updated);
 }
 
+async function refreshWithdrawal(withdrawal: {
+  id: string;
+  status: string;
+  providerReference: string | null;
+  amountMinor: bigint;
+  currency: string;
+  failureReason: string | null;
+  withdrawalBankAccountId: string | null;
+  createdAt: Date;
+  completedAt: Date | null;
+}) {
+  if (withdrawal.status !== "PENDING" || !withdrawal.providerReference) {
+    return serializeWithdrawal(withdrawal);
+  }
+
+  const transfer = await flutterwaveRequest<FlutterwaveTransfer>(
+    `/transfers/${withdrawal.providerReference}`
+  );
+  const updated = await applyProviderStatus(withdrawal.id, transfer.data);
+  return serializeWithdrawal(updated);
+}
+
 export const withdrawalService = {
   async create(input: {
     userId: string;
@@ -311,15 +333,17 @@ export const withdrawalService = {
     if (!withdrawal) {
       throw new AppError(404, "WITHDRAWAL_NOT_FOUND", "Withdrawal not found");
     }
-    if (withdrawal.status !== "PENDING" || !withdrawal.providerReference) {
-      return serializeWithdrawal(withdrawal);
-    }
+    return refreshWithdrawal(withdrawal);
+  },
 
-    const transfer = await flutterwaveRequest<FlutterwaveTransfer>(
-      `/transfers/${withdrawal.providerReference}`
-    );
-    const updated = await applyProviderStatus(withdrawal.id, transfer.data);
-    return serializeWithdrawal(updated);
+  async refreshById(withdrawalId: string) {
+    const withdrawal = await prisma.externalTransaction.findFirst({
+      where: { id: withdrawalId, type: "WITHDRAWAL" },
+    });
+    if (!withdrawal) {
+      throw new AppError(404, "WITHDRAWAL_NOT_FOUND", "Withdrawal not found");
+    }
+    return refreshWithdrawal(withdrawal);
   },
 
   async finalizeFromProvider(transferId: number, reference?: string) {

@@ -9,6 +9,10 @@ const optionalDate = z
   })
   .transform((value) => (value ? new Date(value) : undefined));
 
+export const adminReasonSchema = z.object({
+  reason: z.string().trim().min(1).max(255).optional(),
+});
+
 export const adminListQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),

@@ -1,7 +1,16 @@
 import { NextFunction, Request, Response } from "express";
+import { AppError } from "../../errors/app-error";
 import { requireParam } from "../../lib/params";
+import { adminActionService } from "./admin-action.service";
 import { adminReadService } from "./admin.service";
 import { AdminListQuery } from "./admin.validator";
+
+function requireAdminId(req: Request): string {
+  if (!req.user) {
+    throw new AppError(401, "UNAUTHORIZED", "Authentication required");
+  }
+  return req.user.id;
+}
 
 function listQuery(req: Request): AdminListQuery {
   return req.validatedQuery as AdminListQuery;
@@ -250,6 +259,56 @@ export const adminController = {
     try {
       const auditLog = await adminReadService.getAuditLog(requireParam(req.params.id, "id"));
       res.json({ auditLog });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async freezeAccount(req: Request, res: Response, next: NextFunction) {
+    try {
+      const account = await adminActionService.freezeAccount(
+        requireAdminId(req),
+        requireParam(req.params.id, "id"),
+        req.body?.reason
+      );
+      res.json({ account });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async unfreezeAccount(req: Request, res: Response, next: NextFunction) {
+    try {
+      const account = await adminActionService.unfreezeAccount(
+        requireAdminId(req),
+        requireParam(req.params.id, "id"),
+        req.body?.reason
+      );
+      res.json({ account });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async refreshWithdrawal(req: Request, res: Response, next: NextFunction) {
+    try {
+      const withdrawal = await adminActionService.refreshWithdrawal(
+        requireAdminId(req),
+        requireParam(req.params.id, "id")
+      );
+      res.json({ withdrawal });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async retryWebhook(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await adminActionService.retryWebhook(
+        requireAdminId(req),
+        requireParam(req.params.id, "id")
+      );
+      res.json(result);
     } catch (error) {
       next(error);
     }
