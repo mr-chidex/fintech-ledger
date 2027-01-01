@@ -27,4 +27,5 @@ export const env = {
     webhookHash: optional("FLUTTERWAVE_WEBHOOK_HASH"),
     baseUrl: optional("FLUTTERWAVE_BASE_URL", "https://api.flutterwave.com/v3"),
   },
+  redisUrl: optional("REDIS_URL"),
 };

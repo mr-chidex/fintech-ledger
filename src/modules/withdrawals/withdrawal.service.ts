@@ -2,6 +2,7 @@ import { Prisma } from "../../generated/prisma/client";
 import { env } from "../../config/env";
 import { AppError } from "../../errors/app-error";
 import { flutterwaveRequest } from "../../lib/flutterwave";
+import { withLock } from "../../lib/lock";
 import { formatMinor, parseAmountToMinor, serializeMinor } from "../../lib/money";
 import { prisma } from "../../lib/prisma";
 
@@ -152,13 +153,12 @@ async function applyProviderStatus(withdrawalId: string, transfer: FlutterwaveTr
   });
 }
 
-export const withdrawalService = {
-  async create(input: {
-    userId: string;
-    withdrawalAccountId: string;
-    amount: string;
-    idempotencyKey: string;
-  }) {
+async function createWithdrawalUnlocked(input: {
+  userId: string;
+  withdrawalAccountId: string;
+  amount: string;
+  idempotencyKey: string;
+}) {
     const amountMinor = parseAmountToMinor(input.amount);
     if (amountMinor < MIN_WITHDRAWAL_MINOR) {
       throw new AppError(400, "AMOUNT_BELOW_MINIMUM", "Minimum withdrawal is 100.00 NGN");
@@ -287,6 +287,18 @@ export const withdrawalService = {
 
     const updated = await applyProviderStatus(withdrawal.id, initiated);
     return serializeWithdrawal(updated);
+}
+
+export const withdrawalService = {
+  async create(input: {
+    userId: string;
+    withdrawalAccountId: string;
+    amount: string;
+    idempotencyKey: string;
+  }) {
+    return withLock(`lock:withdrawal:${input.userId}`, 20_000, () =>
+      createWithdrawalUnlocked(input)
+    );
   },
 
   async refresh(userId: string, withdrawalId: string) {

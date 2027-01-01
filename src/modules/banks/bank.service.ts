@@ -1,5 +1,9 @@
 import { AppError } from "../../errors/app-error";
 import { flutterwaveRequest } from "../../lib/flutterwave";
+import { redisGet, redisSet } from "../../lib/redis";
+
+const BANK_CACHE_KEY = "cache:banks:NG";
+const BANK_CACHE_TTL_SECONDS = 60 * 60;
 
 type Bank = {
   id: number;
@@ -14,11 +18,18 @@ type ResolvedAccount = {
 
 export const bankService = {
   async listNigerianBanks() {
+    const cached = await redisGet(BANK_CACHE_KEY);
+    if (cached) {
+      return JSON.parse(cached) as Array<{ code: string; name: string }>;
+    }
+
     const response = await flutterwaveRequest<Bank[]>("/banks/NG");
-    return response.data.map((bank) => ({
+    const banks = response.data.map((bank) => ({
       code: bank.code,
       name: bank.name,
     }));
+    await redisSet(BANK_CACHE_KEY, JSON.stringify(banks), BANK_CACHE_TTL_SECONDS);
+    return banks;
   },
 
   async resolveAccount(bankCode: string, accountNumber: string) {

@@ -2,6 +2,7 @@ import { Prisma } from "../../generated/prisma/client";
 import { env } from "../../config/env";
 import { AppError } from "../../errors/app-error";
 import { flutterwaveRequest } from "../../lib/flutterwave";
+import { withLock } from "../../lib/lock";
 import { formatMinor, parseAmountToMinor, serializeMinor } from "../../lib/money";
 import { prisma } from "../../lib/prisma";
 
@@ -68,6 +69,12 @@ async function requireVirtualAccount(userId: string) {
 }
 
 export async function creditVerifiedDeposit(transaction: VerifiedTransaction) {
+  return withLock(`lock:deposit:${transaction.id}`, 15_000, () =>
+    creditVerifiedDepositUnlocked(transaction)
+  );
+}
+
+async function creditVerifiedDepositUnlocked(transaction: VerifiedTransaction) {
   if (transaction.status !== "successful") {
     throw new AppError(409, "PAYMENT_NOT_SUCCESSFUL", "Flutterwave has not confirmed this payment");
   }

@@ -3,9 +3,13 @@ import { Prisma } from "../../generated/prisma/client";
 import { env } from "../../config/env";
 import { AppError } from "../../errors/app-error";
 import { prisma } from "../../lib/prisma";
+import { withLock } from "../../lib/lock";
+import { redisGet, redisSet } from "../../lib/redis";
 import { creditFromProviderTransactionId } from "../deposits/deposit.service";
 import { withdrawalService } from "../withdrawals/withdrawal.service";
 import { FlutterwaveWebhookPayload } from "./webhook.validator";
+
+const WEBHOOK_DEDUPE_TTL_SECONDS = 24 * 60 * 60;
 
 function hashesMatch(received: string, expected: string): boolean {
   const left = createHash("sha256").update(received).digest();
@@ -77,9 +81,39 @@ async function processPayload(payload: FlutterwaveWebhookPayload) {
   return { status: "IGNORED" as const, reason: `Unhandled event ${payload.event}` };
 }
 
+async function rememberWebhookResult(eventId: string, status: string) {
+  if (status === "PROCESSED" || status === "IGNORED") {
+    await redisSet(`webhook:dedupe:${eventId}`, status, WEBHOOK_DEDUPE_TTL_SECONDS);
+  }
+}
+
 export const webhookService = {
   async handleFlutterwave(payload: FlutterwaveWebhookPayload) {
     const eventId = providerEventId(payload);
+    return withLock(`lock:webhook:${eventId}`, 20_000, () =>
+      handleFlutterwaveUnlocked(payload, eventId)
+    );
+  },
+};
+
+async function handleFlutterwaveUnlocked(
+  payload: FlutterwaveWebhookPayload,
+  eventId: string
+) {
+    const cached = await redisGet(`webhook:dedupe:${eventId}`);
+    if (cached === "PROCESSED" || cached === "IGNORED") {
+      const existing = await prisma.webhookEvent.findUnique({
+        where: {
+          provider_providerEventId: {
+            provider: "flutterwave",
+            providerEventId: eventId,
+          },
+        },
+      });
+      if (existing && (existing.status === "PROCESSED" || existing.status === "IGNORED")) {
+        return { received: true, duplicate: true, status: existing.status };
+      }
+    }
 
     let event = await prisma.webhookEvent.findUnique({
       where: {
@@ -91,6 +125,7 @@ export const webhookService = {
     });
 
     if (event && (event.status === "PROCESSED" || event.status === "IGNORED")) {
+      await rememberWebhookResult(eventId, event.status);
       return { received: true, duplicate: true, status: event.status };
     }
 
@@ -116,6 +151,7 @@ export const webhookService = {
             },
           });
           if (event.status === "PROCESSED" || event.status === "IGNORED") {
+            await rememberWebhookResult(eventId, event.status);
             return { received: true, duplicate: true, status: event.status };
           }
         } else {
@@ -127,15 +163,16 @@ export const webhookService = {
     try {
       const result = await processPayload(payload);
       await markEvent(event.id, result.status, "reason" in result ? result.reason : undefined);
+      await rememberWebhookResult(eventId, result.status);
       return { received: true, duplicate: false, status: result.status };
     } catch (error) {
       const message = error instanceof Error ? error.message : "Webhook processing failed";
       if (error instanceof AppError && error.statusCode < 500) {
         await markEvent(event.id, "IGNORED", message);
+        await rememberWebhookResult(eventId, "IGNORED");
         return { received: true, duplicate: false, status: "IGNORED" as const };
       }
       await markEvent(event.id, "FAILED", message);
       throw error;
     }
-  },
-};
+}
