@@ -11,6 +11,15 @@ function requireUserId(req: Request): string {
 }
 
 export const transferController = {
+  async list(req: Request, res: Response, next: NextFunction) {
+    try {
+      const transfers = await transferService.listForUser(requireUserId(req));
+      res.json({ transfers });
+    } catch (error) {
+      next(error);
+    }
+  },
+
   async create(req: Request, res: Response, next: NextFunction) {
     try {
       const idempotencyKey = req.header("X-Idempotency")?.trim();

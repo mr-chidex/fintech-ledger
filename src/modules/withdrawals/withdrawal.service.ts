@@ -343,6 +343,15 @@ export const withdrawalService = {
     return serializeWithdrawal(updated);
   },
 
+  async listForUser(userId: string) {
+    const withdrawals = await prisma.externalTransaction.findMany({
+      where: { userId, type: "WITHDRAWAL" },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    });
+    return withdrawals.map(serializeWithdrawal);
+  },
+
   async getForUser(userId: string, withdrawalId: string) {
     const withdrawal = await prisma.externalTransaction.findFirst({
       where: { id: withdrawalId, userId, type: "WITHDRAWAL" },

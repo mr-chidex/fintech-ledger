@@ -191,6 +191,25 @@ export async function creditFromProviderTransactionId(transactionId: number) {
 }
 
 export const depositService = {
+  async listForUser(userId: string) {
+    const deposits = await prisma.externalTransaction.findMany({
+      where: { userId, type: "DEPOSIT" },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    });
+    return deposits.map(serializeDeposit);
+  },
+
+  async getForUser(userId: string, depositId: string) {
+    const deposit = await prisma.externalTransaction.findFirst({
+      where: { id: depositId, userId, type: "DEPOSIT" },
+    });
+    if (!deposit) {
+      throw new AppError(404, "DEPOSIT_NOT_FOUND", "Deposit not found");
+    }
+    return serializeDeposit(deposit);
+  },
+
   async verifyAndCredit(userId: string, transactionId: number) {
     const virtualAccount = await requireVirtualAccount(userId);
     const transaction = await verifyFlutterwaveTransaction(transactionId);

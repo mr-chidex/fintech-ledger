@@ -244,6 +244,17 @@ export const transferService = {
     }
   },
 
+  async listForUser(userId: string) {
+    const transfers = await prisma.transfer.findMany({
+      where: {
+        OR: [{ fromAccount: { userId } }, { toAccount: { userId } }],
+      },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    });
+    return transfers.map(serializeTransfer);
+  },
+
   async getForUser(userId: string, transferId: string) {
     const transfer = await prisma.transfer.findUnique({
       where: { id: transferId },

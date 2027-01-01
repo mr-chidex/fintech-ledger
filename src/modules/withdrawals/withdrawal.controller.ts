@@ -22,6 +22,15 @@ function requireIdempotencyKey(req: Request): string {
 }
 
 export const withdrawalController = {
+  async list(req: Request, res: Response, next: NextFunction) {
+    try {
+      const withdrawals = await withdrawalService.listForUser(requireUserId(req));
+      res.json({ withdrawals });
+    } catch (error) {
+      next(error);
+    }
+  },
+
   async create(req: Request, res: Response, next: NextFunction) {
     try {
       const withdrawal = await withdrawalService.create({

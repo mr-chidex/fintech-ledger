@@ -7,5 +7,7 @@ import { simulateDepositSchema, verifyDepositSchema } from "./deposit.validator"
 export const depositRouter = Router();
 
 depositRouter.use(requireAuth);
+depositRouter.get("/", depositController.list);
 depositRouter.post("/simulate", validateBody(simulateDepositSchema), depositController.simulate);
 depositRouter.post("/verify", validateBody(verifyDepositSchema), depositController.verify);
+depositRouter.get("/:id", depositController.get);
