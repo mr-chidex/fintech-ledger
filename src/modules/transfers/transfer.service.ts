@@ -1,5 +1,6 @@
 import { Prisma, TransferStatus } from "../../generated/prisma/client";
 import { AppError } from "../../errors/app-error";
+import { assertAccountCanMoveMoney } from "../../lib/account-status";
 import { sha256 } from "../../lib/hash";
 import { formatMinor, parseAmountToMinor } from "../../lib/money";
 import { prisma } from "../../lib/prisma";
@@ -125,9 +126,8 @@ export const transferService = {
           if (!toAccount) {
             throw new AppError(404, "ACCOUNT_NOT_FOUND", "Destination account not found");
           }
-          if (fromAccount.status !== "ACTIVE" || toAccount.status !== "ACTIVE") {
-            throw new AppError(409, "ACCOUNT_NOT_ACTIVE", "Both accounts must be active");
-          }
+          assertAccountCanMoveMoney(fromAccount, "Both accounts must be active");
+          assertAccountCanMoveMoney(toAccount, "Both accounts must be active");
           if (fromAccount.currency !== toAccount.currency) {
             throw new AppError(400, "CURRENCY_MISMATCH", "Accounts must use the same currency");
           }

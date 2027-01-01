@@ -12,6 +12,7 @@ async function resetDatabase() {
   await prisma.withdrawalBankAccount.deleteMany();
   await prisma.kycProfile.deleteMany();
   await prisma.webhookEvent.deleteMany();
+  await prisma.auditLog.deleteMany();
   await prisma.transfer.deleteMany();
   await prisma.idempotencyKey.deleteMany();
   await prisma.account.deleteMany();
