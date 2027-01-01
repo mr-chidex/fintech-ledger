@@ -65,6 +65,18 @@ export const adminController = {
     }
   },
 
+  async listUserAuditLogs(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await adminReadService.listUserAuditLogs(
+        requireParam(req.params.id, "id"),
+        listQuery(req)
+      );
+      res.json(result);
+    } catch (error) {
+      next(error);
+    }
+  },
+
   async listAccounts(req: Request, res: Response, next: NextFunction) {
     try {
       const result = await adminReadService.listAccounts(listQuery(req));
@@ -221,6 +233,23 @@ export const adminController = {
     try {
       const webhook = await adminReadService.getWebhook(requireParam(req.params.id, "id"));
       res.json({ webhook });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async listAuditLogs(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(await adminReadService.listAuditLogs(listQuery(req)));
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async getAuditLog(req: Request, res: Response, next: NextFunction) {
+    try {
+      const auditLog = await adminReadService.getAuditLog(requireParam(req.params.id, "id"));
+      res.json({ auditLog });
     } catch (error) {
       next(error);
     }

@@ -21,6 +21,11 @@ adminRouter.get(
   validateQuery(adminListQuerySchema),
   adminController.listUserTransactions
 );
+adminRouter.get(
+  "/users/:id/audit-logs",
+  validateQuery(adminListQuerySchema),
+  adminController.listUserAuditLogs
+);
 adminRouter.get("/users/:id", adminController.getUser);
 adminRouter.get("/accounts", validateQuery(adminListQuerySchema), adminController.listAccounts);
 adminRouter.get(
@@ -51,3 +56,5 @@ adminRouter.get(
 adminRouter.get("/withdrawal-accounts/:id", adminController.getWithdrawalAccount);
 adminRouter.get("/webhooks", validateQuery(adminListQuerySchema), adminController.listWebhooks);
 adminRouter.get("/webhooks/:id", adminController.getWebhook);
+adminRouter.get("/audit-logs", validateQuery(adminListQuerySchema), adminController.listAuditLogs);
+adminRouter.get("/audit-logs/:id", adminController.getAuditLog);

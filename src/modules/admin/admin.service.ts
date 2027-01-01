@@ -706,6 +706,30 @@ export const adminReadService = {
     }
     return serializeWebhook(event, true);
   },
+
+  async listAuditLogs(query: AdminListQuery) {
+    return listAuditLogsWhere(auditLogWhere(query), query);
+  },
+
+  async getAuditLog(id: string) {
+    const log = await prisma.auditLog.findUnique({
+      where: { id },
+      include: { actor: true },
+    });
+    if (!log) {
+      throw new AppError(404, "AUDIT_LOG_NOT_FOUND", "Audit log not found");
+    }
+    return serializeAuditLog(log);
+  },
+
+  async listUserAuditLogs(userId: string, query: AdminListQuery) {
+    await requireUser(userId);
+    const relatedIds = await relatedAuditTargetIds(userId);
+    const where = auditLogWhere(query, {
+      OR: [{ actorUserId: userId }, { targetId: { in: relatedIds } }],
+    });
+    return listAuditLogsWhere(where, query);
+  },
 };
 
 function serializeAdminTransfer(transfer: {
@@ -831,6 +855,104 @@ function serializeWithdrawalAccount(account: {
     accountName: account.accountName,
     createdAt: account.createdAt,
     user: serializeUser(account.user),
+  };
+}
+
+const AUDIT_ACTIONS = [
+  "ADMIN_LOGIN",
+  "ACCOUNT_FREEZE",
+  "ACCOUNT_UNFREEZE",
+  "WITHDRAWAL_REFRESH",
+  "WEBHOOK_RETRY",
+] as const;
+
+function auditLogWhere(
+  query: AdminListQuery,
+  extra?: Prisma.AuditLogWhereInput
+): Prisma.AuditLogWhereInput {
+  const createdAt = dateRange(query);
+  const filters: Prisma.AuditLogWhereInput[] = [];
+  if (extra) {
+    filters.push(extra);
+  }
+  if (query.type && AUDIT_ACTIONS.includes(query.type as (typeof AUDIT_ACTIONS)[number])) {
+    filters.push({ action: query.type as (typeof AUDIT_ACTIONS)[number] });
+  }
+  if (query.status) {
+    filters.push({ targetType: query.status });
+  }
+  if (createdAt) {
+    filters.push({ createdAt });
+  }
+  if (query.search) {
+    filters.push({
+      OR: [
+        ...(UUID_PATTERN.test(query.search)
+          ? [{ id: query.search }, { actorUserId: query.search }, { targetId: query.search }]
+          : []),
+        { actor: { email: { contains: query.search, mode: "insensitive" } } },
+        { targetType: { contains: query.search, mode: "insensitive" } },
+      ],
+    });
+  }
+  return filters.length > 0 ? { AND: filters } : {};
+}
+
+async function relatedAuditTargetIds(userId: string) {
+  const [accounts, kyc, virtualAccount, withdrawalAccounts, externals] = await Promise.all([
+    prisma.account.findMany({ where: { userId }, select: { id: true } }),
+    prisma.kycProfile.findUnique({ where: { userId }, select: { id: true } }),
+    prisma.virtualAccount.findUnique({ where: { userId }, select: { id: true } }),
+    prisma.withdrawalBankAccount.findMany({ where: { userId }, select: { id: true } }),
+    prisma.externalTransaction.findMany({ where: { userId }, select: { id: true } }),
+  ]);
+
+  return [
+    userId,
+    ...accounts.map((item) => item.id),
+    ...(kyc ? [kyc.id] : []),
+    ...(virtualAccount ? [virtualAccount.id] : []),
+    ...withdrawalAccounts.map((item) => item.id),
+    ...externals.map((item) => item.id),
+  ];
+}
+
+async function listAuditLogsWhere(where: Prisma.AuditLogWhereInput, query: AdminListQuery) {
+  const [total, logs] = await Promise.all([
+    prisma.auditLog.count({ where }),
+    prisma.auditLog.findMany({
+      where,
+      include: { actor: true },
+      orderBy: { createdAt: "desc" },
+      ...skipTake(query),
+    }),
+  ]);
+
+  return {
+    auditLogs: logs.map(serializeAuditLog),
+    pagination: paginationMeta(query, total),
+  };
+}
+
+function serializeAuditLog(log: {
+  id: string;
+  actorUserId: string;
+  action: string;
+  targetType: string;
+  targetId: string | null;
+  metadata: Prisma.JsonValue;
+  createdAt: Date;
+  actor: { id: string; email: string; name: string; role: string; createdAt: Date; updatedAt: Date };
+}) {
+  return {
+    id: log.id,
+    actorUserId: log.actorUserId,
+    action: log.action,
+    targetType: log.targetType,
+    targetId: log.targetId,
+    metadata: log.metadata,
+    createdAt: log.createdAt,
+    actor: serializeUser(log.actor),
   };
 }
 
