@@ -8,6 +8,19 @@ datasource db {
   provider = "postgresql"
 }
 
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum AuditAction {
+  ADMIN_LOGIN
+  ACCOUNT_FREEZE
+  ACCOUNT_UNFREEZE
+  WITHDRAWAL_REFRESH
+  WEBHOOK_RETRY
+}
+
 enum AccountStatus {
   ACTIVE
   FROZEN
@@ -63,6 +76,7 @@ model User {
   email                  String                  @unique
   passwordHash           String                  @map("password_hash")
   name                   String
+  role                   UserRole                @default(USER)
   createdAt              DateTime                @default(now()) @map("created_at")
   updatedAt              DateTime                @updatedAt @map("updated_at")
   accounts               Account[]
@@ -70,7 +84,9 @@ model User {
   virtualAccount         VirtualAccount?
   withdrawalBankAccounts WithdrawalBankAccount[]
   externalTransactions   ExternalTransaction[]
+  auditLogs              AuditLog[]
 
+  @@index([role])
   @@map("users")
 }
 
@@ -243,4 +259,20 @@ model WebhookEvent {
   @@unique([provider, providerEventId])
   @@index([status, createdAt])
   @@map("webhook_events")
+}
+
+model AuditLog {
+  id          String      @id @default(uuid()) @db.Uuid
+  actorUserId String      @map("actor_user_id") @db.Uuid
+  actor       User        @relation(fields: [actorUserId], references: [id])
+  action      AuditAction
+  targetType  String      @map("target_type")
+  targetId    String?     @map("target_id")
+  metadata    Json?
+  createdAt   DateTime    @default(now()) @map("created_at")
+
+  @@index([actorUserId, createdAt])
+  @@index([action, createdAt])
+  @@index([targetType, targetId])
+  @@map("audit_logs")
 }
