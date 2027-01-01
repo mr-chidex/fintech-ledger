@@ -15,3 +15,17 @@ export function validateBody(schema: ZodSchema) {
     next();
   };
 }
+
+export function validateQuery(schema: ZodSchema) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    const parsed = schema.safeParse(req.query);
+    if (!parsed.success) {
+      next(
+        new AppError(400, "VALIDATION_ERROR", "Query parameters are invalid", parsed.error.flatten())
+      );
+      return;
+    }
+    req.validatedQuery = parsed.data;
+    next();
+  };
+}
