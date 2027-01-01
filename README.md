@@ -50,16 +50,16 @@ npm run dev
 
 Fill `.env` from `.env.example`. Keep real keys out of git.
 
-| Variable | Required | Purpose |
-|---|---|---|
-| `DATABASE_URL` | Yes | PostgreSQL connection string |
-| `JWT_SECRET` | Yes | Signs access tokens |
-| `FLUTTERWAVE_PUBLIC_KEY` | Yes | Flutterwave public key |
-| `FLUTTERWAVE_SECRET_KEY` | Yes | Flutterwave secret key |
-| `FLUTTERWAVE_WEBHOOK_HASH` | For webhooks | Must match the hash in the Flutterwave dashboard |
-| `FLUTTERWAVE_BASE_URL` | No | Defaults to `https://api.flutterwave.com/v3` |
-| `REDIS_URL` | No | Enables Redis rate limits, locks, cache, and webhook dedupe |
-| `JWT_EXPIRES_IN` | No | Defaults to `1h` |
+| Variable                   | Required     | Purpose                                                     |
+| -------------------------- | ------------ | ----------------------------------------------------------- |
+| `DATABASE_URL`             | Yes          | PostgreSQL connection string                                |
+| `JWT_SECRET`               | Yes          | Signs access tokens                                         |
+| `FLUTTERWAVE_PUBLIC_KEY`   | Yes          | Flutterwave public key                                      |
+| `FLUTTERWAVE_SECRET_KEY`   | Yes          | Flutterwave secret key                                      |
+| `FLUTTERWAVE_WEBHOOK_HASH` | For webhooks | Must match the hash in the Flutterwave dashboard            |
+| `FLUTTERWAVE_BASE_URL`     | No           | Defaults to `https://api.flutterwave.com/v3`                |
+| `REDIS_URL`                | No           | Enables Redis rate limits, locks, cache, and webhook dedupe |
+| `JWT_EXPIRES_IN`           | No           | Defaults to `1h`                                            |
 
 Use Flutterwave **test** keys (`FLWPUBK_TEST-...` / `FLWSECK_TEST-...`) for local and sandbox work. Sandbox KYC accepts the Flutterwave test BVN `22222223883`.
 
@@ -352,16 +352,3 @@ Tests reset the local database. After they finish, restore the seeded users:
 ```bash
 npm run db:seed
 ```
-
-## Production
-
-Build with development dependencies installed, because TypeScript and `@types/*` are needed to compile:
-
-```bash
-npm ci --include=dev
-npm run build
-npx prisma migrate deploy
-npm start
-```
-
-Set `NODE_ENV=production`, a strong `JWT_SECRET`, the production `DATABASE_URL`, and Flutterwave live or test keys as appropriate. Run `prisma migrate deploy` from an environment that can reach the database. On Render that is usually the web service shell, using the internal database URL.
